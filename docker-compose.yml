@@ -1,0 +1,11 @@
+# Backend-only deployment: four stateless workers, no frontend, no database server, no user accounts.
+x-agent: &agent
+  build: .
+  env_file: .env
+  restart: unless-stopped
+  volumes: ["./config.json:/app/config.json:ro", "./deployments:/app/deployments:ro"]
+services:
+  keeper-sepolia:   { <<: *agent, command: ["keeper", "--config", "/app/config.json", "--chain", "sepolia"] }
+  underwriter:      { <<: *agent, command: ["underwriter", "--config", "/app/config.json", "--chain", "sepolia"] }
+  solver:           { <<: *agent, command: ["solver", "--config", "/app/config.json"] }
+  indexer-sepolia:  { <<: *agent, command: ["indexer", "--config", "/app/config.json", "--chain", "sepolia"], volumes: ["./data:/data", "./config.json:/app/config.json:ro", "./deployments:/app/deployments:ro"], environment: { DB_PATH: /data/sepolia.db } }

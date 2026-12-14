@@ -1,0 +1,5 @@
+web3>=7.0
+numpy>=1.26
+eth-abi>=5.0
+eth-account>=0.13
+pytest>=8.0

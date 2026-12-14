@@ -1,0 +1,12 @@
+node_modules/
+artifacts/
+cache/
+.venv/
+__pycache__/
+*.pyc
+.env
+*.db
+coverage/
+deployments/local.json
+deployments/local2.json
+python/prometheus/abi/

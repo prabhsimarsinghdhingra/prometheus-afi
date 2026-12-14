@@ -1,0 +1,9 @@
+{
+  "_note": "CCIP router addresses and chain selectors below MUST be verified against https://docs.chain.link/ccip/directory before any deployment. Mainnets are intentionally omitted: do not deploy to mainnet before an independent audit.",
+  "local":           { "chainId": 31337,    "ccip": null },
+  "local2":          { "chainId": 31338,    "ccip": null },
+  "sepolia":         { "chainId": 11155111, "ccip": { "router": "0x0BF3dE8c5D3e8A2B34D2BEeB17ABfCeBaf363A59", "selector": "16015286601757825753" } },
+  "baseSepolia":     { "chainId": 84532,    "ccip": { "router": "0xD3b06cEbF099CE7DA4AcCf578aaebFDBd6e88a93", "selector": "10344971235874465080" } },
+  "arbitrumSepolia": { "chainId": 421614,   "ccip": { "router": "0x2a9C5afB0d0e4BAb2BCdaE109EC4b0c4Be15a165", "selector": "3478487238524512106" } },
+  "optimismSepolia": { "chainId": 11155420, "ccip": { "router": "0x114A20A10b43D4115e5aeef7345a1A71d2a60C57", "selector": "5224473277236331295" } }
+}

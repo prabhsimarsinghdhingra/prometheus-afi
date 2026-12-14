@@ -1,0 +1,17 @@
+{
+  "chains": {
+    "sepolia":     { "rpc": "${RPC_SEPOLIA}",      "deployment": "deployments/sepolia.json" },
+    "baseSepolia": { "rpc": "${RPC_BASE_SEPOLIA}", "deployment": "deployments/baseSepolia.json" }
+  },
+  "agents": {
+    "solver": {
+      "allowed_tokens": ["<pUSD address on sepolia>", "<pUSD address on baseSepolia>"],
+      "max_per_fill": 10000000000, "max_total": 50000000000, "min_profit_bps": 5
+    },
+    "underwriter": {
+      "tranche": 2, "p_event_annual": 0.05, "capacity_per_series": 70000000000,
+      "max_per_series": 100000000000, "max_total": 200000000000, "min_rate_bps": 100, "edge_bps": 10,
+      "allowed_tokens": ["<pUSD address on sepolia>"]
+    }
+  }
+}
