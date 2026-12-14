@@ -6,7 +6,7 @@ Backend-only, no-registration protocol plus an agent runtime. Real Solidity cont
 
 | Engine | Status | Code |
 |---|---|---|
-| 01 Risk origination | **Built**: PRISM spec (canonical hash), registry, originator agent. Automated *discovery* of risks is left to your indexers. | `PrismRegistry`, `prism.py`, `originator.py` |
+| 01 Risk origination + discovery | **Built**: PRISM spec, registry, originator, and a discovery agent that reads ledger exposure, finds measurable oracles and drafts validated proposals (flags unsafe oracles, never auto-originates unless valid and enabled) | `PrismRegistry`, `prism.py`, `originator.py`, `discovery.py` |
 | 02 Risk auctions | **Built**: uniform-price tranche auctions, ordering proven on-chain | `PrometheusMarket` |
 | 03 Tranching | **Built**: junior/mezz/senior waterfall, 3 distinct claims | `PrometheusMarket` |
 | 04 Liquidity discovery | **Built (off-chain)**: total-cost ranking and splitting across venues; on-chain adapter for `CreditMarket` | `liquidity.py` |
@@ -14,10 +14,10 @@ Backend-only, no-registration protocol plus an agent runtime. Real Solidity cont
 | 06 Synthetic markets | **Built**: collateralised range contracts on any oracle variable | `SyntheticMarket` |
 | 07 Collateral | **Built**: encumbrance ledger, no double pledging, priority, seize/release | `CollateralLedger` |
 | 08 Execution | **Built**: ERC-7683-style intents, gasless orders, solver agent | `IntentSettler`, `solver.py` |
-| 09 Settlement | **Built**: per-order cross-chain settlement (CCIP adapter) plus multilateral netting (off-chain engine; on-chain netted settlement is not built) | `IntentSettler`, `netting.py` |
+| 09 Settlement | **Built**: per-order cross-chain settlement (CCIP adapter) and on-chain multilateral netting of signed obligations (net debtors only need liquidity) | `IntentSettler`, `NettingSettlement`, `netting.py` |
 | 10 Capital allocation | **Built (off-chain)**: mandate-driven allocator with independent verifier | `allocator.py` |
 | 11 Intelligence | **Partial**: multi-source median oracle, observed-vs-inferred risk graph. No automatic dependency crawler. | `MultiSourceOracle`, `riskgraph.py` |
-| 12 Portfolio / systemic risk | **Built (off-chain)**: correlated joint-tail simulation and capital charge. No on-chain portfolio-level policy contract. | `portfolio.py` |
+| 12 Portfolio / systemic risk | **Built**: correlated joint-tail simulation and capital charge (off-chain) plus an on-chain policy capping an agent account's total and common-cause (asset / oracle) exposure | `portfolio.py`, `ExposureLimitPolicy` |
 | Agents / bounded autonomy | **Built**: keeper, underwriter, solver, relayer (local), indexer, `MandateAccount` | `agents/`, `MandateAccount` |
 
 ## Cross-chain: what "interoperable" means here
@@ -35,10 +35,16 @@ Starts two chains (31337, 31338), deploys, wires and locks, then runs: auction, 
 
 ## Tests
 ```bash
-npx hardhat test                 # 32 contract tests
-cd python && python -m pytest    # 11 unit tests
+npx hardhat test                 # 38 contract tests (incl. randomised solvency)
+cd python && python -m pytest    # 12 unit tests
 ```
 
 ## Security status
 Unaudited. Testnets only until an independent audit and a legal review. Mainnet deploy is blocked in `scripts/deploy.js` unless `I_UNDERSTAND_UNAUDITED=yes`. `MockERC20`, `MockRatioFeed`, `MockMessenger` are test-only.
 See `docs/ARCHITECTURE.md` (invariants, trust assumptions, known limitations) and `docs/DEPLOY.md` (GitHub, testnets, hosting).
+
+## What is still NOT covered (cannot be closed by code alone)
+* **Non-EVM chains** (Solana, Move chains, etc.): need separate programs; only the PRISM spec and the Python agent logic carry over.
+* **Live CCIP**: `CCIPMessenger` is tested end to end through paired mock routers, not on the real network. Verify router addresses/selectors and run a testnet round trip before trusting it.
+* **Independent audit**, formal verification, economic review of fee/rate parameters, and legal review of the products.
+* **Oracle independence** cannot be proven on-chain; the discovery agent and validator report it, they do not fix it.

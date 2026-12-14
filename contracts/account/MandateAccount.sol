@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {IMandatePolicy} from "../interfaces/IMandatePolicy.sol";
 import {ERC1155Holder} from "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol";
 
 /// @title MandateAccount
@@ -23,6 +24,7 @@ contract MandateAccount is ERC1155Holder {
 
     address public immutable owner;
     bool public paused;
+    address public policy; // optional portfolio-level policy (e.g. ExposureLimitPolicy)
     mapping(address => Mandate) public mandates;
     mapping(address => mapping(address => mapping(bytes4 => bool))) public allowedCall; // agent => target => selector
     mapping(address => mapping(address => bool)) public allowedSpender; // agent => spender
@@ -51,6 +53,7 @@ contract MandateAccount is ERC1155Holder {
     function allowSpender(address agent, address spender, bool ok) external onlyOwner { allowedSpender[agent][spender] = ok; }
     function revokeAgent(address agent) external onlyOwner { mandates[agent].expiry = 0; emit AgentRevoked(agent); }
     function setPaused(bool p) external onlyOwner { paused = p; }
+    function setPolicy(address p) external onlyOwner { policy = p; }
     function withdraw(IERC20 token, address to, uint256 amount) external onlyOwner { token.safeTransfer(to, amount); }
     function ownerExecute(address target, bytes calldata data, uint256 value) external onlyOwner returns (bytes memory) {
         return _call(target, data, value);
@@ -62,6 +65,7 @@ contract MandateAccount is ERC1155Holder {
         if (target == address(this) || data.length < 4) revert Forbidden();
         bytes4 sel = bytes4(data[:4]);
         if (_forbidden(sel) || !allowedCall[msg.sender][target][sel]) revert NotAuthorized();
+        if (policy != address(0) && !IMandatePolicy(policy).validate(msg.sender, target, data)) revert NotAuthorized();
         ret = _call(target, data, 0);
         emit Executed(msg.sender, target, sel);
     }

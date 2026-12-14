@@ -31,6 +31,8 @@ async function main() {
   out.ledger = await ledger.getAddress();
   const synth = await dep("SyntheticMarket", feeRecipient, Number(process.env.SYNTH_FEE_BPS || 10));
   out.synthetic = await synth.getAddress();
+  const netting = await dep("NettingSettlement");
+  out.netting = await netting.getAddress();
 
   let messenger;
   if (cfg.ccip && process.env.USE_MOCK_MESSENGER !== "1") {

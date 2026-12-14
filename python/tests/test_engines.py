@@ -63,3 +63,14 @@ def test_netting_conserves_positions_and_cuts_gross():
     assert all(after.get(k, 0) == v for k, v in pos.items() if v or after.get(k))
     with pytest.raises(ValueError):
         net([Obligation("A", "A", "usdc", 1)])
+
+
+def test_discovery_zscore_and_proposals_flag_unsafe_oracles():
+    from prometheus.discovery import zscore, RiskDiscovery
+    assert zscore([1.0] * 4, 0.5) == 0.0                       # not enough history -> no signal
+    assert zscore([1, 1.01, 0.99, 1, 1.0, 1.01], 0.8) < -10    # sharp deviation is flagged
+    from prometheus import prism
+    s = prism.example_lst_depeg(1000, 1, 90); s["event"]["threshold"] = 1800.0; s["payout"]["floor_ratio"] = 1500.0
+    assert prism.validate(s) == []                              # price-type thresholds above 2 are now allowed
+    s["resolution"]["minimum_sources"] = 1
+    assert prism.validate(s)                                    # but a 1-source oracle is still reported

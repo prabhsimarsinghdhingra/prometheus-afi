@@ -30,8 +30,8 @@ def validate(spec: dict) -> list[str]:
         ev, pay, dur = spec["event"], spec["payout"], spec["duration"]
         if ev.get("operator") not in OPERATORS:
             errs.append("only LESS_THAN events are supported by PrometheusMarket v1")
-        if not (0 < float(ev.get("threshold", 0)) < 2):
-            errs.append("event.threshold must be in (0, 2)")
+        if not (0 < float(ev.get("threshold", 0))):
+            errs.append("event.threshold must be positive (1e18-scaled ratio semantics; may exceed 1 for price-type metrics)")
         if not (0 < float(pay.get("floor_ratio", 0)) < float(ev.get("threshold", 0))):
             errs.append("payout.floor_ratio must be in (0, threshold)")
         if int(pay.get("maximum_payout", 0)) <= 0:

@@ -34,3 +34,9 @@ AI output never moves funds directly: it is filtered by policy, signed by a key 
 * Credit default order: collateral liquidation -> protection payout (`coverShortfall`) -> lender loss. Protection surplus goes to the borrower.
 * Credit limits: single fixed-rate pool, price from a MultiSourceOracle (a bad oracle is the main risk), no partial repayment, protection tokens stay in the contract if the series settles with zero payout after a shortfall.
 * Synthetic: LONG + SHORT supply is always equal and equals the pot; payouts sum to the pot; oracle failure falls back to 50/50 after 7 days. Settlement uses the oracle value at the time `settle` is called, so use a manipulation-resistant oracle (TWAP/median).
+
+## Netting, policy, discovery
+* NettingSettlement: obligations are payer-signed (EIP-712), single token per batch, nonce-protected, deadline-bound. Only NET debtors must hold balance; any underfunded net debtor reverts the whole batch (atomic). No trusted netter: anyone may submit a batch.
+* ExposureLimitPolicy: deny-by-default limits on total, per asset and per oracle (common cause), enforced inside MandateAccount.execute for submitQuote calls; exposure is released after a series is Settled/Cancelled. Policy only governs the market target; keep the mandate's allowed targets minimal.
+* Discovery: proposals are drafts validated deterministically; `minimum_sources` is taken from what the oracle actually enforces, so weak oracles surface as issues.
+* Randomised test (test/Fuzz.test.js) checks exact conservation of funds (including protocol fees) and bounded dust across 40 random series. It is not a substitute for formal verification.

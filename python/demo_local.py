@@ -9,6 +9,7 @@ Account.enable_unaudited_hdwallet_features()
 sys.path.insert(0, str(Path(__file__).parent))
 from prometheus.chain import Chain
 from prometheus.prism import example_lst_depeg
+from prometheus import prism
 from prometheus.pricing import PricingModel, tranche_rates_bps
 from prometheus.policy import Limits
 from prometheus.agents.keeper import Keeper
@@ -20,6 +21,8 @@ from eth_abi import encode
 from prometheus.liquidity import CreditMarketAdapter, best_package
 from prometheus.portfolio import Exposure, summarize
 from prometheus.netting import Obligation, net as netting
+from prometheus.discovery import RiskDiscovery
+from eth_account.messages import encode_typed_data
 
 ROOT = Path(__file__).parent.parent
 M = "test test test test test test test test test test test junk"
@@ -152,4 +155,33 @@ a, b = summarize(ex(0.0)), summarize(ex(0.6))
 print(f"6 protection books, same expected loss ${a['joint']['EL']:,.0f}: tail ES99 independent ${a['joint']['ES99']:,.0f} vs correlated ${b['joint']['ES99']:,.0f}  (x{b['tail_multiplier']:.2f}); capital charge ${b['capital_charge']:,.0f}")
 r = netting([Obligation("A", "B", "usdc", 100), Obligation("B", "C", "usdc", 100), Obligation("C", "A", "usdc", 90)])
 print(f"netting: gross {r['gross']['usdc']} -> net {r['net']['usdc']} ({r['reduction']['usdc']:.0%} less settlement)")
+
+# on-chain netting: three parties, $290 gross ring, only $10 of liquidity needed
+n_adm = role("local", 1); NS = lambda c: c.contract("NettingSettlement", D["netting"])
+pa, pb, pc = role("local", 2), role("local", 3), role("local", 4)
+domain = {"name": "PrometheusNetting", "version": "1", "chainId": pa.chain_id, "verifyingContract": D["netting"]}
+types = {"Obligation": [{"name": "payer", "type": "address"}, {"name": "payee", "type": "address"}, {"name": "token", "type": "address"},
+                         {"name": "amount", "type": "uint256"}, {"name": "nonce", "type": "uint256"}, {"name": "deadline", "type": "uint64"}]}
+def signed(payer, payee, amt, nonce):
+    o = {"payer": payer.address, "payee": payee.address, "token": tok, "amount": U(amt), "nonce": nonce, "deadline": orig.now() + 3600}
+    sig = payer.account.sign_message(encode_typed_data(domain_data=domain, message_types=types, message_data=o)).signature
+    return (o["payer"], o["payee"], o["token"], o["amount"], o["nonce"], o["deadline"]), sig
+for p_ in (pa, pb, pc): orig.send(p_.erc20(tok).functions.mint(p_.address, U(1000)))
+pa.send(pa.erc20(tok).functions.approve(D["netting"], U(10))); pa.send(NS(pa).functions.deposit(tok, U(10)))
+batch = [signed(pa, pb, 100, 7), signed(pb, pc, 100, 7), signed(pc, pa, 90, 7)]
+pa.send(NS(pa).functions.settle([b[0] for b in batch], [b[1] for b in batch]))
+print(f"ON-CHAIN netting: $290 gross settled with $10 of deposited liquidity; party C balance = ${NS(pc).functions.balance(tok, pc.address).call() / 1e6:,.2f}")
+
+# ───────────────────────── Part E: automatic risk discovery ─────────────────────────
+hr("PART E - automatic risk discovery from live ledger state")
+for f in [price_feed]: orig.send(f.functions.set(2000 * 10**18))
+orig.send(orig.erc20(coll_tok).functions.mint(borrower.address, U(100)))
+borrower.send(borrower.erc20(coll_tok).functions.approve(D["ledger"], U(100)))
+borrower.send(ledger(borrower).functions.deposit(coll_tok, U(100)))
+borrower.send(ledger(borrower).functions.pledge(coll_tok, U(100), borrower.address, b"\x00" * 31 + b"\x09"))
+disc = RiskDiscovery(orig, tok, {coll_tok: cr["priceOracle"]}, min_exposure_value=U(10000))
+for pr in disc.propose():
+    print(pr.rationale)
+    print("   spec hash", prism.spec_hash(pr.spec).hex()[:16] + "..", "| valid:", pr.valid, "| issues:", pr.issues or "none")
+
 print("\nDONE: risk market, cross-chain intents, protected credit, systemic risk and netting executed on real EVM nodes.")
