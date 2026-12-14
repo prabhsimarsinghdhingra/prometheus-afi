@@ -27,3 +27,10 @@ AI output never moves funds directly: it is filtered by policy, signed by a key 
 * Fee-on-transfer / rebasing tokens are rejected. Native ETH is not supported as input/output.
 * CCIP router addresses and selectors in `config/chains.json` must be re-verified against Chainlink's directory.
 * Legal: protection/derivative products may be regulated in your jurisdiction. Get advice before offering them.
+
+## Credit, ledger and synthetic invariants (test/Extended.test.js)
+* Ledger: pledged amount can never exceed free balance; only the pledgee releases/seizes; pledging for an owner needs their opt-in.
+* Credit: debt at maturity <= min(collateral value * LTV + haircut protection credit, collateral value * hard cap). Protection counts only if its series is Active, pays the loan asset, outlasts the loan and its oracle is healthy and unbreached. Health checks ignore protection.
+* Credit default order: collateral liquidation -> protection payout (`coverShortfall`) -> lender loss. Protection surplus goes to the borrower.
+* Credit limits: single fixed-rate pool, price from a MultiSourceOracle (a bad oracle is the main risk), no partial repayment, protection tokens stay in the contract if the series settles with zero payout after a shortfall.
+* Synthetic: LONG + SHORT supply is always equal and equals the pot; payouts sum to the pot; oracle failure falls back to 50/50 after 7 days. Settlement uses the oracle value at the time `settle` is called, so use a manipulation-resistant oracle (TWAP/median).

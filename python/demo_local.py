@@ -17,6 +17,9 @@ from prometheus.agents.underwriter import Underwriter
 from prometheus.agents.solver import Solver
 from prometheus.agents.relayer import MockRelayer
 from eth_abi import encode
+from prometheus.liquidity import CreditMarketAdapter, best_package
+from prometheus.portfolio import Exposure, summarize
+from prometheus.netting import Obligation, net as netting
 
 ROOT = Path(__file__).parent.parent
 M = "test test test test test test test test test test test junk"
@@ -37,10 +40,10 @@ feeds = [orig.contract("MockRatioFeed", f) for f in orig.dep["testFeeds"]]
 for f in feeds: orig.send(f.functions.set(10**18))
 
 uw = {  # independent agents, different views of the risk and different tranches
-    "junior-agent":  Underwriter(role("local", 2), 0, PricingModel(0.05), Limits(U(50000), U(100000), allowed_assets={tok.lower()}), U(10000)),
-    "mezz-agent":    Underwriter(role("local", 3), 1, PricingModel(0.05), Limits(U(50000), U(100000), allowed_assets={tok.lower()}), U(20000)),
-    "senior-agent-A": Underwriter(role("local", 4), 2, PricingModel(0.05), Limits(U(100000), U(100000), allowed_assets={tok.lower()}), U(70000)),
-    "senior-agent-B": Underwriter(role("local", 5), 2, PricingModel(0.05), Limits(U(100000), U(100000), allowed_assets={tok.lower()}), U(70000), edge_bps=25),
+    "junior-agent":  Underwriter(role("local", 2), 0, PricingModel(0.05), Limits(U(50000), U(500000), allowed_assets={tok.lower()}), U(10000)),
+    "mezz-agent":    Underwriter(role("local", 3), 1, PricingModel(0.05), Limits(U(50000), U(500000), allowed_assets={tok.lower()}), U(20000)),
+    "senior-agent-A": Underwriter(role("local", 4), 2, PricingModel(0.05), Limits(U(100000), U(500000), allowed_assets={tok.lower()}), U(70000)),
+    "senior-agent-B": Underwriter(role("local", 5), 2, PricingModel(0.05), Limits(U(100000), U(500000), allowed_assets={tok.lower()}), U(70000), edge_bps=25),
 }
 for n, a in uw.items(): orig.send(a.c.erc20(tok).functions.mint(a.c.address, U(200000)))
 orig.send(orig.erc20(tok).functions.mint(buyer.address, U(100000)))
@@ -99,4 +102,54 @@ print("solver:", solver.step())
 print(f"recipient on chain {B.chain_id} now holds: ${bal(B, tokB, recipient):,.2f}   (before the message even lands)")
 print("relayer:", relayer.step())
 print(f"solver on origin chain was paid: ${bal(A, tokA, B.address):,.2f}  (escrow ${U(1000)/1e6:,.0f} minus 0.30% protocol fee)")
-print("\nDONE: both flows executed on real EVM nodes.")
+
+
+# ───────────────────────── Part C: protected credit ─────────────────────────
+hr("PART C - credit with verified protection: default waterfall (chain 31337)")
+D = orig.dep; cr = D["credit"]
+borrower, lender, liq = role("local", 12), role("local", 13), role("local", 14)
+credit = lambda c: c.contract("CreditMarket", cr["market"])
+ledger = lambda c: c.contract("CollateralLedger", D["ledger"])
+price_feed = orig.contract("MockRatioFeed", cr["priceFeed"]); coll_tok = cr["collateral"]
+for f in feeds: orig.send(f.functions.set(10**18))
+orig.send(price_feed.functions.set(2000 * 10**18))
+spec2 = example_lst_depeg(U(100000), orig.now(), 90); spec2["event"]["threshold"] = 0.94
+sid2 = Originator(orig).originate(spec2, tok, oracle)
+for a in uw.values(): a.step()
+orig.warp(3601); Keeper(keeperc).step()
+orig.send(orig.erc20(tok).functions.mint(borrower.address, U(10000)))
+borrower.send(borrower.erc20(tok).functions.approve(borrower.market.address, U(10000)))
+borrower.send(borrower.market.functions.buyProtection(sid2, U(50000), U(10000)))
+orig.send(orig.erc20(tok).functions.mint(lender.address, U(500000)))
+lender.send(lender.erc20(tok).functions.approve(cr["market"], U(500000)))
+lender.send(credit(lender).functions.supply(U(500000)))
+print("liquidity discovery:", best_package([CreditMarketAdapter(orig, cr["market"]).offer()], tok, U(130000), 30, coll_tok)["fills"])
+orig.send(orig.erc20(coll_tok).functions.mint(borrower.address, U(100)))
+borrower.send(borrower.erc20(coll_tok).functions.approve(D["ledger"], U(100)))
+borrower.send(ledger(borrower).functions.deposit(coll_tok, U(100)))
+borrower.send(ledger(borrower).functions.setOperator(cr["market"], True))
+borrower.send(borrower.market.functions.setApprovalForAll(cr["market"], True))
+cap_plain = credit(borrower).functions.maxDebt(U(100), 0, 0, borrower.now() + 30 * 86400).call() / 1e6
+cap_prot = credit(borrower).functions.maxDebt(U(100), sid2, U(50000), borrower.now() + 30 * 86400).call() / 1e6
+print(f"borrowing capacity on $200k collateral: ${cap_plain:,.0f} plain  ->  ${cap_prot:,.0f} with verified protection (haircut + hard cap applied)")
+borrower.send(credit(borrower).functions.borrow(U(100), U(130000), 30 * 86400, sid2, U(50000)))
+print("borrowed $130,000 against 100 collateral units + 50k protection")
+assets0 = credit(lender).functions.totalAssets().call() / 1e6
+orig.send(price_feed.functions.set(1000 * 10**18))
+orig.send(orig.erc20(tok).functions.mint(liq.address, U(200000)))
+liq.send(liq.erc20(tok).functions.approve(cr["market"], U(200000)))
+liq.send(credit(liq).functions.liquidate(1))
+print(f"collateral crashed 50% -> liquidated; shortfall = ${credit(liq).functions.loans(1).call()[9] / 1e6:,.2f}")
+for f in feeds: orig.send(f.functions.set(70 * 10**16))
+Keeper(keeperc).step(); orig.warp(3700); Keeper(keeperc).step()
+orig.send(credit(liq).functions.coverShortfall(1))
+print(f"depeg paid out; shortfall now ${credit(liq).functions.loans(1).call()[9] / 1e6:,.2f}; lender pool ${assets0:,.0f} -> ${credit(liq).functions.totalAssets().call() / 1e6:,.2f} (lenders made whole)")
+
+# ───────────────────────── Part D: systemic risk + netting ─────────────────────────
+hr("PART D - correlated tail risk and netting (pure engines)")
+ex = lambda rho: [Exposure(n, 1e6, 0.03, 1.0, rho) for n in ["stable-A", "LST-B", "bridge-C", "lending-D", "restake-E", "oracle-F"]]
+a, b = summarize(ex(0.0)), summarize(ex(0.6))
+print(f"6 protection books, same expected loss ${a['joint']['EL']:,.0f}: tail ES99 independent ${a['joint']['ES99']:,.0f} vs correlated ${b['joint']['ES99']:,.0f}  (x{b['tail_multiplier']:.2f}); capital charge ${b['capital_charge']:,.0f}")
+r = netting([Obligation("A", "B", "usdc", 100), Obligation("B", "C", "usdc", 100), Obligation("C", "A", "usdc", 90)])
+print(f"netting: gross {r['gross']['usdc']} -> net {r['net']['usdc']} ({r['reduction']['usdc']:.0%} less settlement)")
+print("\nDONE: risk market, cross-chain intents, protected credit, systemic risk and netting executed on real EVM nodes.")

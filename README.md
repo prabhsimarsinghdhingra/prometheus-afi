@@ -4,17 +4,21 @@ Backend-only, no-registration protocol plus an agent runtime. Real Solidity cont
 
 ## What is built (and what is not)
 
-| Engine | Status |
-|---|---|
-| 01 Risk origination | **Built**: PRISM spec (canonical hash), `PrismRegistry`, originator agent. Automated risk *discovery* is not built. |
-| 02 Risk auctions | **Built**: uniform-price tranche auctions, ordering verified on-chain |
-| 03 Tranching | **Built**: junior/mezz/senior waterfall, 3 distinct claim types (ERC-1155) |
-| 07 Collateral | **Partial**: full escrow, no double pledge inside the market; no cross-protocol encumbrance registry |
-| 08 Execution | **Built**: ERC-7683-style intents, gasless EIP-712 orders, solver agent |
-| 09 Settlement | **Partial**: per-order settlement via messenger adapters; no multilateral netting |
-| 11 Intelligence | **Partial**: multi-source median oracle, risk graph with observed vs inferred edges |
-| Agents / policy | **Built**: keeper, underwriter, solver, relayer (local), indexer, `MandateAccount` bounded autonomy |
-| 04, 05, 06, 10, 12 | **Not built**: liquidity discovery, credit, synthetic markets, capital allocation, portfolio insurance |
+| Engine | Status | Code |
+|---|---|---|
+| 01 Risk origination | **Built**: PRISM spec (canonical hash), registry, originator agent. Automated *discovery* of risks is left to your indexers. | `PrismRegistry`, `prism.py`, `originator.py` |
+| 02 Risk auctions | **Built**: uniform-price tranche auctions, ordering proven on-chain | `PrometheusMarket` |
+| 03 Tranching | **Built**: junior/mezz/senior waterfall, 3 distinct claims | `PrometheusMarket` |
+| 04 Liquidity discovery | **Built (off-chain)**: total-cost ranking and splitting across venues; on-chain adapter for `CreditMarket` | `liquidity.py` |
+| 05 Credit & financing | **Built**: pooled lending, borrowing capacity counts only verified, haircut protection, default waterfall | `CreditMarket` |
+| 06 Synthetic markets | **Built**: collateralised range contracts on any oracle variable | `SyntheticMarket` |
+| 07 Collateral | **Built**: encumbrance ledger, no double pledging, priority, seize/release | `CollateralLedger` |
+| 08 Execution | **Built**: ERC-7683-style intents, gasless orders, solver agent | `IntentSettler`, `solver.py` |
+| 09 Settlement | **Built**: per-order cross-chain settlement (CCIP adapter) plus multilateral netting (off-chain engine; on-chain netted settlement is not built) | `IntentSettler`, `netting.py` |
+| 10 Capital allocation | **Built (off-chain)**: mandate-driven allocator with independent verifier | `allocator.py` |
+| 11 Intelligence | **Partial**: multi-source median oracle, observed-vs-inferred risk graph. No automatic dependency crawler. | `MultiSourceOracle`, `riskgraph.py` |
+| 12 Portfolio / systemic risk | **Built (off-chain)**: correlated joint-tail simulation and capital charge. No on-chain portfolio-level policy contract. | `portfolio.py` |
+| Agents / bounded autonomy | **Built**: keeper, underwriter, solver, relayer (local), indexer, `MandateAccount` | `agents/`, `MandateAccount` |
 
 ## Cross-chain: what "interoperable" means here
 * Same contracts deploy unchanged to any EVM chain (compiled for `paris`, no PUSH0).
@@ -31,8 +35,8 @@ Starts two chains (31337, 31338), deploys, wires and locks, then runs: auction, 
 
 ## Tests
 ```bash
-npx hardhat test                 # 23 contract tests
-cd python && python -m pytest    # 6 unit tests
+npx hardhat test                 # 32 contract tests
+cd python && python -m pytest    # 11 unit tests
 ```
 
 ## Security status

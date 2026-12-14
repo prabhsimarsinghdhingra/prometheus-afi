@@ -2,7 +2,7 @@
 const fs = require("fs"), path = require("path");
 const names = { PrometheusMarket: "core/PrometheusMarket", PrismRegistry: "PrismRegistry", IntentSettler: "crosschain/IntentSettler",
   MockMessenger: "mocks/MockMessenger", MultiSourceOracle: "oracle/MultiSourceOracle", MockRatioFeed: "mocks/MockRatioFeed",
-  MockERC20: "mocks/MockERC20", MandateAccount: "account/MandateAccount" };
+  MockERC20: "mocks/MockERC20", MandateAccount: "account/MandateAccount", CreditMarket: "core/CreditMarket", CollateralLedger: "core/CollateralLedger", SyntheticMarket: "core/SyntheticMarket" };
 const outDir = path.join(__dirname, "../python/prometheus/abi"); fs.mkdirSync(outDir, { recursive: true });
 for (const [n, p] of Object.entries(names)) {
   const a = require(`../artifacts/contracts/${p}.sol/${n}.json`);

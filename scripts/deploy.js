@@ -27,6 +27,10 @@ async function main() {
   out.registry = await registry.getAddress();
   out.market = await market.getAddress();
   out.marketDeployBlock = await ethers.provider.getBlockNumber();
+  const ledger = await dep("CollateralLedger");
+  out.ledger = await ledger.getAddress();
+  const synth = await dep("SyntheticMarket", feeRecipient, Number(process.env.SYNTH_FEE_BPS || 10));
+  out.synthetic = await synth.getAddress();
 
   let messenger;
   if (cfg.ccip && process.env.USE_MOCK_MESSENGER !== "1") {

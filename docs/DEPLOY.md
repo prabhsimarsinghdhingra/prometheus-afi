@@ -21,6 +21,7 @@ LOCK=1 REMOTES=baseSepolia npx hardhat run scripts/wire.js --network sepolia
 LOCK=1 REMOTES=sepolia     npx hardhat run scripts/wire.js --network baseSepolia
 ```
 Addresses land in `deployments/<network>.json`; commit them.
+Optional credit pool (creates test collateral + price feed on testnets): `npx hardhat run scripts/deploy_credit.js --network sepolia`. On real assets set `LOAN_ASSET`, `COLLATERAL`, `PRICE_ORACLE`.
 
 ## 3. Host the agents (backend workers only)
 ```bash
