@@ -200,8 +200,8 @@ contract PrometheusMarket is ERC1155, ReentrancyGuard {
         Quote[] storage q = _quotes[id][t];
         if (order.length != q.length) revert BadOrdering();
         uint256 remaining = size;
-        uint16 prevRate;
-        uint32 prevIdx;
+        uint16 prevRate = 0;
+        uint32 prevIdx = 0;
         for (uint256 i = 0; i < order.length; i++) {
             uint32 idx = order[i];
             if (idx >= q.length) revert BadOrdering();

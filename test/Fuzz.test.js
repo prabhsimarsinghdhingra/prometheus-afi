@@ -72,3 +72,33 @@ describe("Randomised solvency / conservation (PrometheusMarket)", function () {
     expect(triggered).to.be.gt(5);
   });
 });
+
+describe("Randomised conservation (NettingSettlement)", function () {
+  this.timeout(120000);
+  it("random signed rings: total balance conserved, each party ends at initial + net delta", async () => {
+    const rnd = prng(77), ri = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1));
+    const signers = (await ethers.getSigners()).slice(0, 6);
+    const net = await (await ethers.getContractFactory("NettingSettlement")).deploy();
+    const tok = await (await ethers.getContractFactory("MockERC20")).deploy("T", "T", 6);
+    const domain = { name: "PrometheusNetting", version: "1", chainId: (await ethers.provider.getNetwork()).chainId, verifyingContract: net.target };
+    const types = { Obligation: [{ name: "payer", type: "address" }, { name: "payee", type: "address" }, { name: "token", type: "address" },
+      { name: "amount", type: "uint256" }, { name: "nonce", type: "uint256" }, { name: "deadline", type: "uint64" }] };
+    for (const s of signers) { await tok.mint(s.address, U(100000)); await tok.connect(s).approve(net.target, ethers.MaxUint256); await net.connect(s).deposit(tok.target, U(100000)); }
+    const total = async () => { let t = 0n; for (const s of signers) t += await net.balance(tok.target, s.address); return t; };
+    const t0 = await total(); let nonce = 0;
+    for (let round = 0; round < 15; round++) {
+      const delta = new Map(signers.map((s) => [s.address, 0n])); const obs = [], sigs = [];
+      for (let k = 0; k < ri(2, 20); k++) {
+        let a = ri(0, 5), b = ri(0, 5); if (a === b) b = (b + 1) % 6;
+        const amount = U(ri(1, 5000));
+        const o = { payer: signers[a].address, payee: signers[b].address, token: tok.target, amount, nonce: nonce++, deadline: 4102444800 };
+        obs.push(o); sigs.push(await signers[a].signTypedData(domain, types, o));
+        delta.set(o.payer, delta.get(o.payer) - amount); delta.set(o.payee, delta.get(o.payee) + amount);
+      }
+      const before = new Map(); for (const s of signers) before.set(s.address, await net.balance(tok.target, s.address));
+      await net.settle(obs, sigs);
+      for (const s of signers) expect(await net.balance(tok.target, s.address)).to.equal(before.get(s.address) + delta.get(s.address));
+      expect(await total()).to.equal(t0);
+    }
+  });
+});

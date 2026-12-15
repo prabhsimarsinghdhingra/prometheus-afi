@@ -66,7 +66,7 @@ contract MandateAccount is ERC1155Holder {
         bytes4 sel = bytes4(data[:4]);
         if (_forbidden(sel) || !allowedCall[msg.sender][target][sel]) revert NotAuthorized();
         if (policy != address(0) && !IMandatePolicy(policy).validate(msg.sender, target, data)) revert NotAuthorized();
-        ret = _call(target, data, 0);
+        ret = _callNoValue(target, data);
         emit Executed(msg.sender, target, sel);
     }
 
@@ -87,6 +87,16 @@ contract MandateAccount is ERC1155Holder {
         if (paused || mandates[msg.sender].expiry <= block.timestamp) revert NotAuthorized();
     }
 
+    /// @dev Agent path: never forwards ETH (value is hard-wired to zero).
+    function _callNoValue(address target, bytes memory data) internal returns (bytes memory ret) {
+        bool ok;
+        (ok, ret) = target.call(data);
+        if (!ok) {
+            assembly { revert(add(ret, 32), mload(ret)) }
+        }
+    }
+
+    /// @dev Owner path only.
     function _call(address target, bytes memory data, uint256 value) internal returns (bytes memory ret) {
         bool ok;
         (ok, ret) = target.call{value: value}(data);

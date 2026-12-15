@@ -74,3 +74,29 @@ def test_discovery_zscore_and_proposals_flag_unsafe_oracles():
     assert prism.validate(s) == []                              # price-type thresholds above 2 are now allowed
     s["resolution"]["minimum_sources"] = 1
     assert prism.validate(s)                                    # but a 1-source oracle is still reported
+
+
+def test_independence_catches_disguised_single_source():
+    import numpy as np
+    from prometheus.independence import assess, median_manipulation_cost
+    rng = np.random.default_rng(3)
+    base = 1 + np.cumsum(rng.normal(0, 0.002, 400))
+    indep = {f"f{i}": 1 + np.cumsum(rng.normal(0, 0.002, 400)) + 0.0 for i in range(4)}
+    good = assess(indep, required_effective=3.0)
+    assert good.ok and good.n_effective > 3.0
+    copies = {"a": base, "b": base * 1.0001, "c": base + rng.normal(0, 1e-6, 400), "d": 1 + np.cumsum(rng.normal(0, 0.002, 400))}
+    bad = assess(copies, required_effective=3.0)
+    assert not bad.ok and bad.n_effective < 2.5 and len(bad.suspicious_pairs) >= 3
+    delayed = {"leader": base, "follower": np.concatenate([[base[0]] * 2, base[:-2]]) * 1.0003, "other": indep["f0"]}
+    assert any("copies" in r for r in assess(delayed).reasons)
+    assert median_manipulation_cost([1e6, 2e6, 5e6], 10) == 10 * 1e6 + 10 * 2e6   # must buy a majority (2 of 3 cheapest)
+    v = assess(indep, depths=[5e5, 5e5, 5e5, 5e5], min_manipulation_cost_usd=1e8)
+    assert not v.ok and any("cost to move median" in r for r in v.reasons)
+
+
+def test_denylist_blocks_counterparties():
+    from prometheus.policy import Limits, PolicyViolation, check
+    lim = Limits(100, 100, allowed_assets={"0xabc"}, denylist={"0xbad"})
+    check(lim, asset="0xabc", amount=1, current_exposure=0, counterparties=("0xgood",))
+    with pytest.raises(PolicyViolation):
+        check(lim, asset="0xabc", amount=1, current_exposure=0, counterparties=("0xGOOD", "0xBAD"))

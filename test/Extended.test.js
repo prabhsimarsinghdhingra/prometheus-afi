@@ -184,3 +184,62 @@ describe("CreditMarket + CollateralLedger + PrometheusMarket (protected borrowin
     expect(await ledger.free(borrower.address, coll.target)).to.be.gt(0n); // remainder returned to the borrower
   });
 });
+
+describe("DiverseOracle: one vote per data family", () => {
+  const fam = (s) => ethers.id(s);
+  let feeds, oracle;
+  beforeEach(async () => {
+    const F = await ethers.getContractFactory("MockRatioFeed");
+    feeds = []; for (let i = 0; i < 6; i++) feeds.push(await F.deploy());
+    // 4 feeds secretly share one lineage ("cl"), 1 from "pyth", 1 from "twap"
+    oracle = await (await ethers.getContractFactory("DiverseOracle")).deploy(
+      feeds.map((f) => f.target), [fam("cl"), fam("cl"), fam("cl"), fam("cl"), fam("pyth"), fam("twap")], 3, 3600, 1000);
+  });
+  it("vote-stuffing from one family cannot move the result", async () => {
+    for (const f of feeds) await f.set(R(1));
+    expect((await oracle.read())[1]).to.equal(R(1));
+    // attacker controls the whole 'cl' family (4 of 6 feeds): a plain median would follow it, the family median is 1 vote of 3
+    for (let i = 0; i < 4; i++) await feeds[i].set(R(0.5));
+    const [ok, v] = await oracle.read();
+    expect(ok).to.equal(false);               // families disagree -> refuses to answer (never a wrong answer)
+    expect(v).to.equal(R(1));                 // median-of-families stays with the honest majority
+    const plain = await (await ethers.getContractFactory("MultiSourceOracle")).deploy(feeds.map((f) => f.target), 2, 3600, 10000);
+    expect((await plain.read())[1]).to.be.lt(R(0.8)); // contrast: a plain median is captured
+  });
+  it("needs a quorum of distinct families; rejects configs that only look diverse", async () => {
+    await increase(7200);
+    for (const i of [0, 1, 2, 3]) await feeds[i].set(R(1)); // only one family fresh
+    expect((await oracle.read())[0]).to.equal(false);
+    await feeds[4].set(R(1)); await feeds[5].set(R(1));
+    expect((await oracle.read())[0]).to.equal(true);
+    const C = await ethers.getContractFactory("DiverseOracle");
+    await expect(C.deploy([feeds[0].target, feeds[1].target], [fam("a"), fam("a")], 2, 10, 10)).to.be.revertedWithCustomError(C, "BadConfig");
+    await expect(C.deploy([feeds[0].target], [fam("a")], 1, 10, 10)).to.be.revertedWithCustomError(C, "BadConfig");
+  });
+});
+
+describe("regression: liquidation must never use an invalid oracle", () => {
+  it("overdue loan cannot be liquidated while the price oracle is stale; works once it is healthy", async () => {
+    const [sg, lender, borrower, liq, feeTo] = await ethers.getSigners();
+    const T = await ethers.getContractFactory("MockERC20");
+    const usdc = await T.deploy("U", "U", 6), coll = await T.deploy("C", "C", 6);
+    const feed = await (await ethers.getContractFactory("MockRatioFeed")).deploy(); await feed.set(R(2000));
+    const po = await mkOracle(feed, 40 * 86400);
+    const reg = await (await ethers.getContractFactory("PrismRegistry")).deploy();
+    const mk = await (await ethers.getContractFactory("PrometheusMarket")).deploy(reg.target, feeTo.address, 0);
+    const led = await (await ethers.getContractFactory("CollateralLedger")).deploy();
+    const cr = await (await ethers.getContractFactory("CreditMarket")).deploy({ loanAsset: usdc.target, collateralAsset: coll.target, priceOracle: po.target,
+      ledger: led.target, protection: mk.target, ltvBps: 5000, hardCapBps: 9000, liqThresholdBps: 8000, protectionHaircutBps: 3000, rateBps: 1000,
+      liquidationBonusBps: 500, maxDuration: 30 * 86400, grace: 86400 });
+    await usdc.mint(lender.address, U(500000)); await usdc.connect(lender).approve(cr.target, ethers.MaxUint256); await cr.connect(lender).supply(U(500000));
+    await coll.mint(borrower.address, U(100)); await coll.connect(borrower).approve(led.target, ethers.MaxUint256);
+    await led.connect(borrower).deposit(coll.target, U(100)); await led.connect(borrower).setOperator(cr.target, true);
+    await cr.connect(borrower).borrow(U(100), U(90000), 30 * 86400, 0, 0);
+    await increase(30 * 86400 + 86400 + 10 * 86400); // overdue + oracle (40d staleness) now stale
+    await usdc.mint(liq.address, U(300000)); await usdc.connect(liq).approve(cr.target, ethers.MaxUint256);
+    await expect(cr.connect(liq).liquidate(1)).to.be.revertedWithCustomError(cr, "NotEligible");
+    await feed.set(R(2000));
+    await cr.connect(liq).liquidate(1);
+    expect((await cr.loans(1)).status).to.equal(3);
+  });
+});

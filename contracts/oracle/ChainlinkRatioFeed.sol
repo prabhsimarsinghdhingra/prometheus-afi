@@ -26,10 +26,10 @@ contract ChainlinkRatioFeed is IRatioFeed {
 
     function latest() external view returns (uint256 ratio, uint256 updatedAt) {
         (, int256 a,, uint256 ta,) = num.latestRoundData();
-        require(a > 0, "bad num");
+        require(a > 0 && ta > 0, "bad num");
         if (address(den) == address(0)) return ((uint256(a) * 1e18) / (10 ** _numDec), ta);
         (, int256 b,, uint256 tb,) = den.latestRoundData();
-        require(b > 0, "bad den");
+        require(b > 0 && tb > 0, "bad den");
         ratio = (uint256(a) * (10 ** _denDec) * 1e18) / (uint256(b) * (10 ** _numDec));
         updatedAt = ta < tb ? ta : tb;
     }

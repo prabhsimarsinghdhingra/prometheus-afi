@@ -15,9 +15,16 @@ class Limits:
     allowed_assets: set[str] = field(default_factory=set)   # lowercase addresses; empty = deny all
     min_seconds_to_deadline: int = 120
     max_fee_overpay_bps: int = 2500
+    denylist: set[str] = field(default_factory=set)         # lowercase addresses the OPERATOR refuses to serve (e.g. sanctions lists)
 
 
-def check(limits: Limits, *, asset: str, amount: int, current_exposure: int, rate_bps: int | None = None, seconds_to_deadline: int | None = None):
+def check(limits: Limits, *, asset: str, amount: int, current_exposure: int, rate_bps: int | None = None, seconds_to_deadline: int | None = None,
+          counterparties: tuple[str, ...] = ()):
+    """`counterparties`: every address this action pays or benefits (user, recipient...). The protocol is permissionless;
+    an agent OPERATOR decides who it will transact with and can enforce its own compliance list here."""
+    for a in counterparties:
+        if a.lower() in limits.denylist:
+            raise PolicyViolation(f"counterparty {a} is on the operator denylist")
     if asset.lower() not in limits.allowed_assets:
         raise PolicyViolation(f"asset {asset} not allow-listed")
     if amount <= 0 or amount > limits.max_per_action:

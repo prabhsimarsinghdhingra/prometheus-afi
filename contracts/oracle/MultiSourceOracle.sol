@@ -39,7 +39,7 @@ contract MultiSourceOracle is IOracle {
     function read() external view returns (bool valid, uint256 median) {
         uint256 n = _sources.length;
         uint256[] memory v = new uint256[](n);
-        uint256 c;
+        uint256 c = 0;
         for (uint256 i = 0; i < n; i++) {
             try _sources[i].latest() returns (uint256 r, uint256 t) {
                 if (r > 0 && t <= block.timestamp && block.timestamp - t <= maxStaleness) v[c++] = r;

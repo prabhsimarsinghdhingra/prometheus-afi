@@ -35,16 +35,19 @@ Starts two chains (31337, 31338), deploys, wires and locks, then runs: auction, 
 
 ## Tests
 ```bash
-npx hardhat test                 # 38 contract tests (incl. randomised solvency)
-cd python && python -m pytest    # 12 unit tests
+npx hardhat test                 # 44 contract tests (incl. randomised solvency and netting)
+cd python && python -m pytest    # 14 unit tests
 ```
 
 ## Security status
 Unaudited. Testnets only until an independent audit and a legal review. Mainnet deploy is blocked in `scripts/deploy.js` unless `I_UNDERSTAND_UNAUDITED=yes`. `MockERC20`, `MockRatioFeed`, `MockMessenger` are test-only.
 See `docs/ARCHITECTURE.md` (invariants, trust assumptions, known limitations) and `docs/DEPLOY.md` (GitHub, testnets, hosting).
 
-## What is still NOT covered (cannot be closed by code alone)
-* **Non-EVM chains** (Solana, Move chains, etc.): need separate programs; only the PRISM spec and the Python agent logic carry over.
-* **Live CCIP**: `CCIPMessenger` is tested end to end through paired mock routers, not on the real network. Verify router addresses/selectors and run a testnet round trip before trusting it.
-* **Independent audit**, formal verification, economic review of fee/rate parameters, and legal review of the products.
-* **Oracle independence** cannot be proven on-chain; the discovery agent and validator report it, they do not fix it.
+## Closing the "cannot be fixed by code alone" list
+| Item | What was done | What is still required from you |
+|---|---|---|
+| Non-EVM chains | `docs/SOLANA_PORT.md`: complete account/instruction mapping, required EVM payload changes, acceptance tests. **No Solana code**: no Rust toolchain was available and untested fund-handling Rust would be unsafe. | A Solana engineer to implement and test it |
+| Live CCIP | `scripts/ccip_preflight.js` (read-only wiring and route checks, tested against mock routers) and `scripts/testnet_roundtrip.js` (full live acceptance test with assertions and a JSON report) | **Run them on real testnets** with funded keys. They have not been run live |
+| Audit / FV / legal | Slither run and triaged (20 -> 9 findings, 1 real bug fixed), randomised conservation tests, `docs/SECURITY.md` (threat model, invariants, audit scope), `docs/LEGAL_BRIEF.md` (scoping brief for counsel), operator denylist hook | A professional audit, formal verification and a lawyer's opinion. Not replaceable by code |
+| Oracle independence | `DiverseOracle` (one vote per declared data family), `independence.py` (correlation, effective sources, lead-lag copying, identical-value rate, median manipulation cost), regression test for the vote-stuffing attack | Honest family labels, real feed histories to analyse, and independent attestation of lineage |
+

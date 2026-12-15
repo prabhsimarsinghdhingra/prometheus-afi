@@ -56,7 +56,7 @@ contract NettingSettlement is EIP712, ReentrancyGuard {
         address token = obs[0].token;
         address[] memory parties = new address[](2 * n);
         int256[] memory delta = new int256[](2 * n);
-        uint256 count; uint256 gross;
+        uint256 count = 0; uint256 gross = 0;
         for (uint256 i = 0; i < n; i++) {
             Obligation calldata o = obs[i];
             if (o.token != token || o.payer == o.payee || o.amount == 0) revert BadBatch();
@@ -68,7 +68,7 @@ contract NettingSettlement is EIP712, ReentrancyGuard {
             (count,) = _add(parties, delta, count, o.payer, -int256(o.amount));
             (count,) = _add(parties, delta, count, o.payee, int256(o.amount));
         }
-        uint256 net;
+        uint256 net = 0;
         for (uint256 i = 0; i < count; i++) {
             if (delta[i] < 0) {
                 if (balance[token][parties[i]] < uint256(-delta[i])) revert InsufficientNet(parties[i]);

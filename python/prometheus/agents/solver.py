@@ -53,7 +53,7 @@ class Solver:
         profit_bps = (receive - cost) / max(cost, 1) * 1e4
         try:
             check(self.limits, asset=out_tok, amount=out_amt, current_exposure=self.exposure,
-                  seconds_to_deadline=deadline - dst.now())
+                  seconds_to_deadline=deadline - dst.now(), counterparties=(user, recipient))
             if profit_bps < self.min_profit_bps:
                 raise PolicyViolation(f"profit {profit_bps:.1f}bps below floor")
             tok = dst.erc20(out_tok)

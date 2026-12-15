@@ -11,6 +11,7 @@ contract MockCCIPRouter {
     uint256 private n;
     constructor(uint64 sel) { localSelector = sel; }
     function setPeer(MockCCIPRouter p) external { require(address(peer) == address(0)); peer = p; }
+    function isChainSupported(uint64) external pure returns (bool) { return true; }
     function getFee(uint64, CCIPClient.EVM2AnyMessage calldata) external view returns (uint256) { return fee; }
     function ccipSend(uint64, CCIPClient.EVM2AnyMessage calldata m) external payable returns (bytes32 id) {
         require(msg.value >= fee, "fee");

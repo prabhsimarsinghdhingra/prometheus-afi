@@ -135,10 +135,10 @@ contract CreditMarket is ERC1155Holder, ReentrancyGuard {
         uint256 atMaturity = amount + (amount * rateBps * duration) / (10_000 * YEAR);
         if (atMaturity > maxDebt(collateral, protSeries, protUnits, maturity)) revert TooMuchDebt();
         id = ++loanCount;
-        uint256 pid = ledger.pledgeFor(msg.sender, address(collateralAsset), collateral, bytes32(id));
-        if (protUnits > 0) protection.safeTransferFrom(msg.sender, address(this), protection.tokenId(protSeries, 0), protUnits, "");
-        loans[id] = Loan(msg.sender, Status.Open, uint64(block.timestamp), maturity, collateral, pid, amount, protSeries, protUnits, 0, false);
+        loans[id] = Loan(msg.sender, Status.Open, uint64(block.timestamp), maturity, collateral, 0, amount, protSeries, protUnits, 0, false);
         lent += amount;
+        loans[id].pledgeId = ledger.pledgeFor(msg.sender, address(collateralAsset), collateral, bytes32(id));
+        if (protUnits > 0) protection.safeTransferFrom(msg.sender, address(this), protection.tokenId(protSeries, 0), protUnits, "");
         loanAsset.safeTransfer(msg.sender, amount);
         emit Borrowed(id, msg.sender, collateral, amount, protSeries, protUnits);
     }
@@ -161,26 +161,27 @@ contract CreditMarket is ERC1155Holder, ReentrancyGuard {
         if (l.status != Status.Open) revert NotOpen();
         if (!isLiquidatable(id)) revert Healthy();
         uint256 debt = debtOf(id);
-        (, uint256 price) = priceOracle.read();
-        uint256 needValue = (debt * (10_000 + liquidationBonusBps)) / 10_000;
-        uint256 needColl = (needValue * 1e18 + price - 1) / price;
+        (bool priceOk, uint256 price) = priceOracle.read();
+        if (!priceOk || price == 0) revert NotEligible(); // never liquidate on an invalid/disagreeing oracle
+        uint256 needColl = (debt * (10_000 + uint256(liquidationBonusBps)) * 1e18 + 10_000 * price - 1) / (10_000 * price); // ceil, single division
         uint256 seize; uint256 pay;
         if (needColl >= l.collateral) {
             seize = l.collateral;
-            pay = (((seize * price) / 1e18) * 10_000) / (10_000 + liquidationBonusBps);
+            pay = (seize * price * 10_000) / (1e18 * (10_000 + uint256(liquidationBonusBps)));
             if (pay > debt) pay = debt;
         } else {
             seize = needColl; pay = debt;
         }
+        // effects first, interactions after (checks-effects-interactions)
         l.status = Status.Liquidated;
         lent -= l.principal;
-        loanAsset.safeTransferFrom(msg.sender, address(this), pay);
         if (pay >= l.principal) totalAssets += pay - l.principal; else totalAssets -= (l.principal - pay);
         l.shortfall = debt - pay;
+        loanAsset.safeTransferFrom(msg.sender, address(this), pay);
         ledger.seize(l.pledgeId, seize, msg.sender);
         ledger.release(l.pledgeId); // any remainder goes back to the borrower
         if (l.shortfall == 0 && l.protUnits > 0) {
-            l.protClaimed = true;
+            l.protClaimed = true; // flag set before the token transfer
             protection.safeTransferFrom(address(this), l.borrower, protection.tokenId(l.protSeries, 0), l.protUnits, "");
         }
         emit Liquidated(id, msg.sender, seize, pay, l.shortfall);
@@ -193,9 +194,7 @@ contract CreditMarket is ERC1155Holder, ReentrancyGuard {
         PrometheusMarket.Series memory s = protection.getSeries(l.protSeries);
         if (s.state != PrometheusMarket.State.Settled) revert NotClaimable();
         l.protClaimed = true;
-        uint256 b = loanAsset.balanceOf(address(this));
-        protection.claimPayout(l.protSeries, l.protUnits);
-        uint256 got = loanAsset.balanceOf(address(this)) - b;
+        uint256 got = protection.claimPayout(l.protSeries, l.protUnits); // trusted immutable market: returns exactly what it transferred
         uint256 cover = got < l.shortfall ? got : l.shortfall;
         totalAssets += cover;
         l.shortfall -= cover;
