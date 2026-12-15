@@ -27,6 +27,8 @@ Backend-only, no-registration protocol plus an agent runtime. Real Solidity cont
 * Settlement is asynchronous, not atomic. Funds are safe by construction (refund after deadline plus grace) but a fill can be delayed by messaging latency.
 * Non-EVM chains (Solana etc.) are NOT covered and need separate programs.
 
+**Step-by-step execution guide: `docs/RUNBOOK.md`** (local proof, GitHub, testnet deploy, live CCIP round trip, running a market, hosting agents).
+
 ## Run everything locally (one command)
 ```bash
 npm ci && bash scripts/local_demo.sh

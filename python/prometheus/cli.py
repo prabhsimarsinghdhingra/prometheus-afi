@@ -21,7 +21,7 @@ def main():
     ap.add_argument("--once", action="store_true")
     a = ap.parse_args()
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(name)s %(message)s")
-    chains = load_chains(a.config, os.getenv("AGENT_PRIVATE_KEY"))
+    chains = load_chains(a.config, os.getenv("AGENT_PRIVATE_KEY") or os.getenv("DEPLOYER_PRIVATE_KEY"), only=[a.chain] if a.chain else None)
     cfg = json.load(open(a.config)).get("agents", {})
     if a.agent == "keeper":
         w = Keeper(chains[a.chain])

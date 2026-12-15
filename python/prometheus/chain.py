@@ -93,11 +93,13 @@ class Chain:
         self.w3.provider.make_request("evm_mine", [])
 
 
-def load_chains(config_path: str, key: str | None = None) -> dict[str, Chain]:
+def load_chains(config_path: str, key: str | None = None, only: list[str] | None = None) -> dict[str, Chain]:
     cfg = json.loads(Path(config_path).read_text())
     base = Path(config_path).parent
     out = {}
     for name, c in cfg["chains"].items():
+        if only and name not in only:
+            continue
         rpc = os.path.expandvars(c["rpc"])
         out[name] = Chain(name, rpc, base / c["deployment"], key)
     return out
