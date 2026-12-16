@@ -1,0 +1,27 @@
+{
+  "origin": "sepolia",
+  "dest": "baseSepolia",
+  "startedAt": "2026-12-16T14:56:13.234Z",
+  "steps": [
+    {
+      "s": "minted test tokens"
+    },
+    {
+      "s": "order opened",
+      "orderId": "0x4e25650bddb62bc1781832e9b9592c2636f35ce6221dccd03ba07a9e32f47b79",
+      "tx": "0x2ab2444e98ab8b428667d61e83531c9ee13b435dfa5857d8829fbeb4b534ffd6"
+    },
+    {
+      "s": "filled on destination; CCIP message sent",
+      "tx": "0xf6482d942c5eb214b9145d6f8317a84a96a34e6a01d52ee87a90fde8ba9e29cc",
+      "fee": "380515992941361",
+      "track": "https://ccip.chain.link  (search the fill tx hash)"
+    },
+    {
+      "s": "SETTLED on origin",
+      "solverReceived": "997000000"
+    }
+  ],
+  "ok": true,
+  "finishedAt": "2026-12-16T15:11:36.915Z"
+}

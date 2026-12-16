@@ -1,0 +1,29 @@
+{
+  "network": "baseSepolia",
+  "chainId": 84532,
+  "deployer": "0xA5Ac75D35023316ebce9F2a970D25c6C3cf51422",
+  "feeRecipient": "0xA5Ac75D35023316ebce9F2a970D25c6C3cf51422",
+  "deployedAt": "2026-12-15T17:46:14.627Z",
+  "registry": "0x206e68beB5dbc349a43C40bFC18961a48fFb898F",
+  "market": "0xDD605805c7E53cC86C54890b4e24eE6a06BC3344",
+  "marketDeployBlock": 72174541,
+  "ledger": "0xD8bdc8e96F9B1C79dc5291A04F0ac05679016FBb",
+  "synthetic": "0x374b80999da8818e41CCda1476917d5e2228d0d9",
+  "netting": "0x8ada38057fA5431f69db4C820cCED1622d3374B4",
+  "messengerType": "ccip",
+  "messenger": "0x6c7D3D20a134A296A4E1Cf497DD75f6f9e6D74EB",
+  "settler": "0x9426ddb05FDbe7889C4267C8689d18168AEC7557",
+  "settlerDeployBlock": 72453916,
+  "testToken": "0xe136689bb94279088A0F2bF4C3bc337A64724a4A",
+  "testFeeds": [
+    "0xa24736058033b0d0CaB3ce533a5e8B090190110e",
+    "0xC17ece581417771C34a9860A018235693394b6Ca",
+    "0xd9176528C999aD489DAdC7701261A90C18BE09Da"
+  ],
+  "testOracle": "0xf545Ab41ce67155a182c34E6C0CeD8D66408a9e7",
+  "previous": {
+    "messenger": "0x2Bafb3dFc877f2DA0cE20A872FD2bb6EBE0B7E40",
+    "settler": "0x9309D8F09A265da62034837353e50c634afd82a1",
+    "replacedAt": "2026-12-16T09:17:31.717Z"
+  }
+}

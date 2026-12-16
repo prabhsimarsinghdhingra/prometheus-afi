@@ -1,5 +1,6 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
+const { v3Basic } = require("../scripts/lib/ccip_args");
 const { increase, now, U, R, sortedOrder } = require("./helpers");
 
 describe("NettingSettlement (on-chain multilateral netting)", () => {
@@ -98,7 +99,7 @@ describe("CCIPMessenger real code path via paired mock routers", () => {
     const rA = await R_.deploy(111), rB = await R_.deploy(222);
     await rA.setPeer(rB.target); await rB.setPeer(rA.target);
     const M = await ethers.getContractFactory("CCIPMessenger");
-    const mA = await M.deploy(rA.target, 300000), mB = await M.deploy(rB.target, 300000);
+    const mA = await M.deploy(rA.target, v3Basic(300000)), mB = await M.deploy(rB.target, v3Basic(300000));
     await mA.configure(B, 222, mB.target); await mB.configure(A, 111, mA.target);
     const S = await ethers.getContractFactory("IntentSettler");
     const sA = await S.deploy(mA.target, feeTo.address, 30, 3600, A), sB = await S.deploy(mB.target, feeTo.address, 30, 3600, B);
@@ -121,6 +122,9 @@ describe("CCIPMessenger real code path via paired mock routers", () => {
     // authentication
     await expect(mA.connect(rando).ccipReceive({ messageId: ethers.ZeroHash, sourceChainSelector: 222, sender: "0x", data: "0x", destTokenAmounts: [] })).to.be.revertedWithCustomError(mA, "NotRouter");
     await expect(mA.connect(rando).send(B, sB.target, "0x", rando.address)).to.be.revertedWithCustomError(mA, "NotSettler");
-    await expect(M.deploy(rA.target, 1).then((m) => m.configure(B, 222, mB.target))).to.not.be.reverted;
+    expect(await rB.lastExtraArgs()).to.equal(v3Basic(300000)); // the lane received the V3 format
+    await expect(M.deploy(rA.target, "0xdeadbeef").then(async (m) => { await m.configure(B, 222, mB.target); await m.bindSettler(sA.target); return m.quote(B, "0x"); })).to.be.revertedWithCustomError(rA, "InvalidExtraArgsTag");
+    await expect(mA.setExtraArgs("0x181dcf10")).to.be.revertedWithCustomError(mA, "IsLocked"); // frozen once locked
+    await expect(mA.connect(rando).setExtraArgs("0x")).to.be.revertedWithCustomError(mA, "NotDeployer");
   });
 });

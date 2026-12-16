@@ -4,6 +4,7 @@ const hre = require("hardhat");
 const fs = require("fs");
 const path = require("path");
 const chains = require("../config/chains.json");
+const { v3Basic } = require("./lib/ccip_args");
 
 const MAINNETS = ["mainnet", "base", "arbitrum", "optimism"];
 
@@ -36,7 +37,7 @@ async function main() {
 
   let messenger;
   if (cfg.ccip && process.env.USE_MOCK_MESSENGER !== "1") {
-    messenger = await dep("CCIPMessenger", cfg.ccip.router, 300000);
+    messenger = await dep("CCIPMessenger", cfg.ccip.router, process.env.CCIP_EXTRA_ARGS || v3Basic(300000));
     out.messengerType = "ccip";
   } else {
     if (MAINNETS.includes(name)) throw new Error("No secure messenger configured for this network");

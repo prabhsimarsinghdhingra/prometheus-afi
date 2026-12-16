@@ -68,6 +68,20 @@ LOCK=1 REMOTES=sepolia     npx hardhat run scripts/wire.js --network baseSepolia
 REMOTE=baseSepolia npx hardhat run scripts/ccip_preflight.js --network sepolia     # now no warnings
 ```
 
+### 5b. If `ccip_preflight.js` shows `FAIL fee quote works for this route`
+CCIP lanes now run CCIP 2.0, whose preferred message format is `GenericExtraArgsV3`. Find what the live router accepts (read-only, free):
+```bash
+NET=sepolia REMOTE=baseSepolia node scripts/ccip_fee_probe.js
+NET=baseSepolia REMOTE=sepolia node scripts/ccip_fee_probe.js
+```
+Then redeploy only the messenger + settler with the accepted format and re-wire (extraArgs is stored in the messenger and can only be changed before `lock()`):
+```bash
+npx hardhat run scripts/redeploy_ccip.js --network sepolia        # optional: CCIP_EXTRA_ARGS=0x... to override the default V3
+npx hardhat run scripts/redeploy_ccip.js --network baseSepolia
+REMOTES=baseSepolia npx hardhat run scripts/wire.js --network sepolia
+REMOTES=sepolia     npx hardhat run scripts/wire.js --network baseSepolia
+```
+
 ## 6. Live cross-chain round trip [LIVE]
 ```bash
 ORIGIN=sepolia DEST=baseSepolia npx hardhat run scripts/testnet_roundtrip.js --network hardhat

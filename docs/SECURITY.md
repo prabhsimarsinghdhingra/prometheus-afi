@@ -20,6 +20,8 @@ must find, it does not replace one. No formal verification has been performed.
 5. Agent call path (`MandateAccount.execute`) split from the owner path so it can never forward ETH.
 6. Locals explicitly initialised.
 
+7. **Found in live testnet testing (not by any tool):** `CCIPMessenger` declared Chainlink's `EVM2AnyMessage` fields in the wrong order (`extraArgs` before `feeToken`). The local mock router shared the same wrong struct, so every test passed, while the real routers rejected every quote. Fixed, and `test/Preflight.test.js` now pins the function selectors to Chainlink's published signatures. Lesson: mocks that share your own types cannot validate your ABI; only the real contracts can.
+
 ### Remaining Slither findings (9) and why they stand
 | Finding | Verdict |
 |---|---|

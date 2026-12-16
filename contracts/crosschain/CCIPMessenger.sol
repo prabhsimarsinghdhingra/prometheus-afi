@@ -10,8 +10,8 @@ library CCIPClient {
         bytes receiver;
         bytes data;
         EVMTokenAmount[] tokenAmounts;
+        address feeToken;   // NOTE: order matters for ABI encoding; matches Chainlink Client.EVM2AnyMessage exactly
         bytes extraArgs;
-        address feeToken;
     }
     struct Any2EVMMessage {
         bytes32 messageId;
@@ -42,7 +42,7 @@ interface IERC165Min {
 contract CCIPMessenger is IMessenger, IAny2EVMMessageReceiver, IERC165Min {
     ICCIPRouter public immutable router;
     address public immutable deployer;
-    uint256 public immutable gasLimit; // destination gas budget for onMessage
+    bytes public extraArgs; // pre-encoded CCIP extraArgs (gas limit, finality...). Settable by the deployer ONLY until lock()
 
     address public settler;
     bool public locked;
@@ -58,10 +58,21 @@ contract CCIPMessenger is IMessenger, IAny2EVMMessageReceiver, IERC165Min {
     error InsufficientFee();
     error BadSender();
 
-    constructor(address router_, uint256 gasLimit_) {
+    event ExtraArgsSet(bytes extraArgs);
+
+    /// @param extraArgs_ pre-encoded extraArgs. CCIP 2.0 lanes: GenericExtraArgsV3 (see scripts/lib/ccip_args.js).
+    ///        Chainlink recommends never hardcoding this: the format can change between CCIP versions.
+    constructor(address router_, bytes memory extraArgs_) {
         router = ICCIPRouter(router_);
-        gasLimit = gasLimit_;
+        extraArgs = extraArgs_;
         deployer = msg.sender;
+    }
+
+    function setExtraArgs(bytes calldata extraArgs_) external {
+        if (msg.sender != deployer) revert NotDeployer();
+        if (locked) revert IsLocked();
+        extraArgs = extraArgs_;
+        emit ExtraArgsSet(extraArgs_);
     }
 
     function configure(uint256 chainId, uint64 selector, address remote) external {
@@ -95,7 +106,7 @@ contract CCIPMessenger is IMessenger, IAny2EVMMessageReceiver, IERC165Min {
             receiver: abi.encode(remote),
             data: abi.encode(srcSettler, dstSettler, payload),
             tokenAmounts: new CCIPClient.EVMTokenAmount[](0),
-            extraArgs: abi.encodeWithSelector(bytes4(keccak256("CCIP EVMExtraArgsV1")), gasLimit),
+            extraArgs: extraArgs,
             feeToken: address(0)
         });
     }
