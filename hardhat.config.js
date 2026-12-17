@@ -1,6 +1,7 @@
 require("dotenv").config();
 require("@nomicfoundation/hardhat-ethers");
 require("@nomicfoundation/hardhat-chai-matchers");
+try { require("@nomicfoundation/hardhat-verify"); } catch (e) { /* optional: npm i -D @nomicfoundation/hardhat-verify@^2 */ }
 const { subtask } = require("hardhat/config");
 const { TASK_COMPILE_SOLIDITY_GET_SOLC_BUILD } = require("hardhat/builtin-tasks/task-names");
 
@@ -21,6 +22,8 @@ const accounts = process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVAT
 const net = (envKey, chainId) => ({ url: process.env[envKey] || "http://127.0.0.1:8545", chainId, accounts });
 
 module.exports = {
+  etherscan: { apiKey: process.env.ETHERSCAN_API_KEY || "" },
+  sourcify: { enabled: false },
   solidity: {
     version: "0.8.24",
     settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: "paris" }, // paris = no PUSH0, runs on nearly every EVM chain
