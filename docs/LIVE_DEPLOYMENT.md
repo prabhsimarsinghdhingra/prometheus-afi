@@ -1,4 +1,4 @@
-# Live testnet deployment (generated 2026-12-17T03:24:14.619Z)
+# Live testnet deployment (generated 2026-12-17T03:54:16.244Z)
 
 All contracts below are deployed and **locked** (no admin keys remain). Test token and price feeds are testnet mocks.
 
