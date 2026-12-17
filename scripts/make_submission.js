@@ -8,7 +8,7 @@ const addr = (n, a) => `[\`${a}\`](${NETS[n].ex}/address/${a})`;
 const tx = (n, h) => `[\`${h.slice(0, 12)}…\`](${NETS[n].ex}/tx/${h})`;
 
 (async () => {
-  let out = `# Live testnet deployment (generated ${new Date().toISOString()})\n\nAll contracts below are deployed and **locked** (no admin keys remain). Test token and price feeds are testnet mocks.\n\n`;
+  let out = `# Live testnet deployment (generated ${new Date().toISOString()})\n\nAll contracts below are deployed and **locked** (no admin keys remain), and their **source code is verified on the block explorers** (open an address and click the Contract tab). Test token and price feeds are testnet mocks.\n\n`;
   const deps = {};
   for (const n of Object.keys(NETS)) { try { deps[n] = read(`deployments/${n}.json`); } catch { /* not deployed */ } }
   for (const [n, d] of Object.entries(deps)) {

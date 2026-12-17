@@ -1,6 +1,6 @@
-# Live testnet deployment (generated 2026-12-17T03:54:16.244Z)
+# Live testnet deployment (generated 2026-12-17T04:02:46.599Z)
 
-All contracts below are deployed and **locked** (no admin keys remain). Test token and price feeds are testnet mocks.
+All contracts below are deployed and **locked** (no admin keys remain), and their **source code is verified on the block explorers** (open an address and click the Contract tab). Test token and price feeds are testnet mocks.
 
 ## Ethereum Sepolia (chain id 11155111)
 
